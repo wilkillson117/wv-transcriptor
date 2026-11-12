@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local models, builds and outputs (never commit weights or recordings)
+models/
+build/
+dist/
+*.spec
+resultados_transcripcion/
+.work/
+*.log
+
+# Secrets and media
+token.txt
+.env
+*.mp3
+*.mp4
+*.wav
+*.m4a

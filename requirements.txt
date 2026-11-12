@@ -1,0 +1,6 @@
+faster-whisper==1.2.1
+pyannote.audio==4.0.7
+customtkinter==5.2.2
+tkfontawesome==0.3.2
+CTkToolTip==0.9
+tksvg==0.7.4
