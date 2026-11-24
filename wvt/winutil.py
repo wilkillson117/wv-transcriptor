@@ -85,6 +85,164 @@ def disable_power_throttling() -> None:
         pass
 
 
+# ---------------------------------------------------------------- barra de tareas
+
+_TB = {"obj": None, "failed": False}
+TB_NONE, TB_NORMAL, TB_ERROR = 0, 2, 4  # TBPF_NOPROGRESS, TBPF_NORMAL, TBPF_ERROR
+
+
+def _taskbar():
+    """ITaskbarList4 (COM) para pintar el progreso en el botón de la ventana. None si no se puede."""
+    if _TB["obj"] is not None or _TB["failed"] or not IS_WIN:
+        return _TB["obj"]
+    try:
+        from ctypes import POINTER, WINFUNCTYPE, byref, c_int, c_long, c_ulonglong, c_void_p, cast
+
+        k = ctypes.windll.kernel32
+        k.GetConsoleWindow.restype = c_void_p
+        hwnd = k.GetConsoleWindow()
+        if not hwnd:
+            raise OSError("sin ventana de consola")
+        ole = ctypes.windll.ole32
+        ole.CoInitialize(None)
+        clsid = _GUID.parse("56fdf344-fd6d-11d0-958a-006097c9a090")  # CLSID_TaskbarList
+        iid = _GUID.parse("c43dc798-95d1-4bea-9030-bb99e2983a1a")    # IID_ITaskbarList4 (incluye la 3)
+        ptr = c_void_p()
+        if ole.CoCreateInstance(byref(clsid), None, 1, byref(iid), byref(ptr)) != 0 or not ptr:
+            raise OSError("CoCreateInstance")
+        vt = cast(ptr, POINTER(POINTER(c_void_p)))[0]
+        WINFUNCTYPE(c_long, c_void_p)(vt[3])(ptr)  # HrInit
+        value = WINFUNCTYPE(c_long, c_void_p, c_void_p, c_ulonglong, c_ulonglong)(vt[9])  # SetProgressValue
+        state = WINFUNCTYPE(c_long, c_void_p, c_void_p, c_int)(vt[10])                    # SetProgressState
+        _TB["obj"] = (ptr, hwnd, value, state)
+    except Exception as e:
+        _TB["failed"] = True
+        _TB["error"] = repr(e)
+    return _TB["obj"]
+
+
+def taskbar_progress(frac: float) -> None:
+    tb = _taskbar()
+    if tb:
+        ptr, hwnd, value, _ = tb
+        try:
+            value(ptr, hwnd, int(max(0.0, min(frac, 1.0)) * 1000), 1000)
+        except Exception:
+            pass
+
+
+def taskbar_state(st: int) -> None:
+    tb = _taskbar()
+    if tb:
+        ptr, hwnd, _, state = tb
+        try:
+            state(ptr, hwnd, st)
+        except Exception:
+            pass
+
+
+def free_ram_gb() -> float | None:
+    if not IS_WIN:
+        return None
+    try:
+        class MS(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+        m = MS()
+        m.dwLength = ctypes.sizeof(MS)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+        return m.ullAvailPhys / 2**30
+    except Exception:
+        return None
+
+
+# ---------------------------------------------------------------- modo de energía
+
+class _GUID(ctypes.Structure):
+    _fields_ = [("Data1", ctypes.c_ulong), ("Data2", ctypes.c_ushort),
+                ("Data3", ctypes.c_ushort), ("Data4", ctypes.c_ubyte * 8)]
+
+    @classmethod
+    def parse(cls, s: str) -> "_GUID":
+        import uuid
+
+        b = uuid.UUID(s).bytes_le
+        return cls.from_buffer_copy(b)
+
+    def __str__(self) -> str:
+        import uuid
+
+        return str(uuid.UUID(bytes_le=bytes(self)))
+
+
+BEST_PERFORMANCE = "ded574b5-45a0-4f42-8737-46345c09c238"  # «Máximo rendimiento» de Configuración
+POWER_STATE = C.QUEUE_DIR.parent / "modo_energia.json"
+
+
+def _overlay_get() -> str | None:
+    g = _GUID()
+    if ctypes.windll.powrprof.PowerGetEffectiveOverlayScheme(ctypes.byref(g)) != 0:
+        return None
+    return str(g)
+
+
+def _overlay_set(guid: str) -> bool:
+    return ctypes.windll.powrprof.PowerSetActiveOverlayScheme(_GUID.parse(guid)) == 0
+
+
+class PerformanceMode:
+    """Pone «Máximo rendimiento» solo mientras se transcribe y deja el modo anterior al salir.
+
+    El modo anterior se guarda en disco: si la ventana se cerró a la fuerza, el siguiente
+    arranque lo restaura (restore_leftover). También evita que el equipo se suspenda."""
+
+    def __init__(self):
+        self.previous: str | None = None
+
+    def __enter__(self):
+        if not IS_WIN:
+            return self
+        try:
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)  # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+            cur = _overlay_get()
+            if cur and cur != BEST_PERFORMANCE and _overlay_set(BEST_PERFORMANCE):
+                self.previous = cur
+                POWER_STATE.parent.mkdir(parents=True, exist_ok=True)
+                POWER_STATE.write_text(json.dumps({"anterior": cur}), encoding="utf-8")
+        except Exception:
+            pass
+        return self
+
+    def __exit__(self, *exc):
+        if not IS_WIN:
+            return False
+        try:
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000000)  # ES_CONTINUOUS: vuelve a lo normal
+            if self.previous:
+                _overlay_set(self.previous)
+            POWER_STATE.unlink(missing_ok=True)
+        except Exception:
+            pass
+        return False
+
+
+def restore_leftover_power_mode() -> None:
+    """Si una ejecución anterior se cortó con «Máximo rendimiento» puesto, restaura el modo de antes."""
+    if not IS_WIN or not POWER_STATE.exists():
+        return
+    try:
+        prev = json.loads(POWER_STATE.read_text(encoding="utf-8")).get("anterior")
+        if prev and _overlay_get() == BEST_PERFORMANCE:
+            _overlay_set(prev)
+        POWER_STATE.unlink(missing_ok=True)
+    except Exception:
+        pass
+
+
 # ---------------------------------------------------------------- mutex
 
 class Mutex:

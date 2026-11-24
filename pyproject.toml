@@ -1,12 +1,13 @@
 [project]
 name = "wv-transcriptor"
-version = "2.0.0"
+version = "2.1.0"
 description = "Transcriptor ligero de audio/video a .txt (faster-whisper) con diarización opcional (pyannote)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "faster-whisper>=1.2.1",
     "av>=13,<16",  # PyAV 19 rompe decode_audio (metadata_errors)
     "pyannote.audio>=4.0.1,<5",
+    "openvino-genai>=2026.4,<2027",  # Whisper y huella de voz en GPU Intel (Iris Xe, Arc)
 ]
 
 [project.optional-dependencies]

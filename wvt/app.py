@@ -38,8 +38,9 @@ def valid_media(paths) -> list[Path]:
 class Bar:
     """Barra de progreso en una línea, con velocidad y tiempo restante."""
 
-    def __init__(self, label: str, duration: float, title: str):
+    def __init__(self, label: str, duration: float, title: str, span: tuple[float, float] = (0.0, 1.0)):
         self.label, self.duration, self.title = label, duration, title
+        self.span = span  # tramo de la barra de tareas que ocupa esta etapa
         self.t0 = time.perf_counter()
         self.last = 0.0
 
@@ -55,6 +56,8 @@ class Bar:
         print(f"\r  {self.label:<10}[{bar:<28}] {frac * 100:5.1f}%  {speed:4.1f}x  restante ~{fmt_ts(eta)}  ",
               end="", flush=True)
         W.set_title(f"{C.APP_NAME} - {frac * 100:.0f}% - {self.title}")
+        a, b = self.span
+        W.taskbar_progress(a + (b - a) * frac)
 
     def done(self) -> None:
         self(1.0)
@@ -69,16 +72,41 @@ class Engines:
     def __init__(self):
         self.device = None
         self.whisper = None
+        self.cpu_whisper = None
         self.diarizer = None
 
     def get_whisper(self):
         if self.whisper is None:
-            from .engine import Whisper, detect_device
+            from .engine import OVWhisper, Whisper, detect_device
 
+            free = W.free_ram_gb()
+            if free is not None and free < C.LOW_RAM_GB:
+                print(f"Aviso: solo hay {free:.1f} GB de RAM libre. Cierra el navegador u otras apps "
+                      "para que la transcripción vaya más rápido.", flush=True)
             self.device = detect_device()
-            print(f"Cargando Whisper ({'GPU' if self.device == 'cuda' else 'CPU'})...", flush=True)
-            self.whisper = Whisper(self.device)
+            where ={"cuda": "GPU NVIDIA", "intel": "GPU Intel", "cpu": "CPU"}[self.device]
+            print(f"Cargando Whisper ({where})...", flush=True)
+            if self.device == "intel":
+                try:
+                    self.whisper = OVWhisper()
+                except Exception as e:
+                    print(f"  GPU Intel no disponible ({e}); se usa la CPU.", flush=True)
+                    self.device = "cpu"
+            if self.whisper is None:
+                self.whisper = Whisper(self.device)
         return self.whisper
+
+    def get_precise_whisper(self):
+        """faster-whisper en CPU con beam 5: más lento, algo más preciso que la GPU Intel."""
+        self.get_whisper()
+        if self.device == "cpu" or self.device == "cuda":
+            return self.whisper  # ya usa beam 5
+        if self.cpu_whisper is None:
+            from .engine import Whisper
+
+            print("Cargando Whisper de máxima precisión (CPU, beam 5)...", flush=True)
+            self.cpu_whisper = Whisper("cpu")
+        return self.cpu_whisper
 
     def get_diarizer(self):
         if self.diarizer is None:
@@ -94,7 +122,7 @@ def process(media: Path, mode: str, eng: Engines) -> tuple[Path, float, float]:
     from .engine import load_audio
 
     t0 = time.perf_counter()
-    whisper = eng.get_whisper()
+    whisper = eng.get_precise_whisper() if mode == "preciso" else eng.get_whisper()
     diarizer = eng.get_diarizer() if mode == "hablantes" else None
 
     audio = load_audio(media)
@@ -105,10 +133,11 @@ def process(media: Path, mode: str, eng: Engines) -> tuple[Path, float, float]:
 
     header_extra: list[str] = []
     if diarizer:
-        bar = Bar("Hablantes", duration, media.name)
+        # pyannote ~40 % del tiempo y el texto ~60 % (medido con GPU Intel)
+        bar = Bar("Hablantes", duration, media.name, (0.0, 0.4))
         turns = diarizer(audio, bar)
         bar.done()
-        bar = Bar("Texto", duration, media.name)
+        bar = Bar("Texto", duration, media.name, (0.4, 1.0))
         _, words = whisper.transcribe(audio, words=True, progress=bar)
         bar.done()
         assign_speakers(words, turns)
@@ -117,7 +146,7 @@ def process(media: Path, mode: str, eng: Engines) -> tuple[Path, float, float]:
         body = [f"[{fmt_ts(s)}] {label}: {text}\n" for s, label, text in paragraphs]
         title = f"# Transcripción con hablantes: {media.stem}"
         header_extra = [f"Hablantes detectados: {n_spk}"]
-        motor = f"{whisper.label} + pyannote community-1"
+        motor = f"{whisper.label} + pyannote community-1" + (" (GPU)" if diarizer.on_gpu else "")
         formato = "[hh:mm:ss] Hablante N: texto (un párrafo por turno de palabra)"
     else:
         bar = Bar("Texto", duration, media.name)
@@ -125,7 +154,7 @@ def process(media: Path, mode: str, eng: Engines) -> tuple[Path, float, float]:
         bar.done()
         body = [f"[{fmt_ts(s)}] {text}\n" for s, text in build_paragraphs(segs)]
         title = f"# Transcripción: {media.stem}"
-        motor = whisper.label
+        motor = whisper.label + (", máxima precisión (beam 5)" if mode == "preciso" else "")
         formato = "[hh:mm:ss] texto (párrafos separados por pausas)"
 
     header = [
@@ -151,20 +180,102 @@ def process(media: Path, mode: str, eng: Engines) -> tuple[Path, float, float]:
 
 # ---------------------------------------------------------------- trabajador
 
+def _key_pressed() -> bool:
+    """True si se presionó una tecla en la ventana (sin bloquear)."""
+    try:
+        import msvcrt
+
+        if msvcrt.kbhit():
+            while msvcrt.kbhit():
+                msvcrt.getwch()
+            return True
+    except Exception:
+        pass
+    return False
+
+
+def _wait_key(msg: str) -> None:
+    print(msg, end="", flush=True)
+    try:
+        import msvcrt
+
+        while msvcrt.kbhit():  # descarta teclas presionadas antes
+            msvcrt.getwch()
+        msvcrt.getwch()
+    except Exception:
+        try:
+            input()
+        except Exception:
+            pass
+    print(flush=True)
+
+
 def run_worker(mutex: W.Mutex, interactive: bool = True) -> int:
     W.set_title(C.APP_NAME)
     W.set_window_icon()
     W.disable_power_throttling()
-    print(f"{C.APP_NAME}\n", flush=True)
+    W.restore_leftover_power_mode()
+    t_start = datetime.now()
+    print(f"{C.APP_NAME}\nInicio: {t_start:%d/%m/%Y %H:%M:%S}\n", flush=True)
+    log: list[tuple[str, datetime, datetime, str]] = []  # (archivo, inicio, fin, resultado)
+    with W.PerformanceMode():
+        errors, closed_by_key = _work_loop(mutex, interactive, log)
+    # Los modelos ya se liberaron (salieron de _work_loop): la ventana puede quedar abierta sin ocupar RAM.
+    t_end = datetime.now()
+    if log:
+        print(f"\n{'=' * 60}\nResumen", flush=True)
+        for name, a, b, res in log:
+            print(f"  {a:%H:%M:%S} - {b:%H:%M:%S}  ({fmt_ts((b - a).total_seconds())})  {name}  {res}")
+        print(f"\nInicio: {t_start:%H:%M:%S}   Fin: {t_end:%H:%M:%S}   "
+              f"Total: {fmt_ts((t_end - t_start).total_seconds())}", flush=True)
+    if errors:
+        W.taskbar_progress(1.0)
+        W.taskbar_state(W.TB_ERROR)  # botón en rojo mientras la ventana sigue abierta
+        W.notify("Transcripción con errores", f"{errors} archivo(s) fallaron")
+    else:
+        W.taskbar_state(W.TB_NONE)
+    if interactive and not closed_by_key:
+        W.set_title(f"{C.APP_NAME} - terminado")
+        _wait_key("\nPresiona cualquier tecla para cerrar...")
+    return 1 if errors else 0
+
+
+def _work_loop(mutex: W.Mutex, interactive: bool, log: list) -> tuple[int, bool]:
+    """Procesa la cola. Devuelve (errores, cerrado_con_tecla)."""
     eng = Engines()
     done: list[Path] = []
     errors = 0
     idx = 0
     pending: list[tuple[Path, str]] = []
 
+    notified = 0
     while True:
         pending += W.dequeue_all()
         if not pending:
+            if len(done) > notified:
+                new = done[notified:]
+                W.notify("Transcripción completada",
+                         new[0].name if len(new) == 1 else f"{len(new)} transcripciones listas")
+                notified = len(done)
+            # Con los modelos ya cargados, esperar un rato por si llegan más archivos:
+            # el siguiente empieza al instante, sin volver a cargar.
+            W.taskbar_state(W.TB_NONE)
+            if interactive and idx and C.KEEP_ALIVE_S > 0:
+                wait = f"{C.KEEP_ALIVE_S // 60} min" if C.KEEP_ALIVE_S >= 60 else f"{C.KEEP_ALIVE_S} s"
+                print(f"\nListo a las {datetime.now():%H:%M:%S}. Presiona cualquier tecla para cerrar.\n"
+                      f"Durante {wait} la ventana mantiene los modelos cargados por si mandas más archivos.",
+                      flush=True)
+                W.set_title(f"{C.APP_NAME} - listo, esperando archivos")
+                t_end = time.monotonic() + C.KEEP_ALIVE_S
+                while time.monotonic() < t_end and not any(C.QUEUE_DIR.glob("*.json")):
+                    if _key_pressed():
+                        mutex.release()
+                        if any(C.QUEUE_DIR.glob("*.json")) and mutex.try_acquire():
+                            break  # llegó un archivo justo ahora: se procesa antes de cerrar
+                        return errors, True
+                    time.sleep(0.25)
+                if any(C.QUEUE_DIR.glob("*.json")):
+                    continue
             # Soltar el mutex y revisar de nuevo: así ningún trabajo encolado justo ahora se pierde.
             mutex.release()
             if any(C.QUEUE_DIR.glob("*.json")) and mutex.try_acquire():
@@ -173,28 +284,24 @@ def run_worker(mutex: W.Mutex, interactive: bool = True) -> int:
         media, mode = pending.pop(0)
         idx += 1
         total = idx + len(pending)
-        print(f"\n[{idx}/{total}] {media.name}  -  {C.MODES.get(mode, mode)}", flush=True)
+        t_a = datetime.now()
+        print(f"\n[{idx}/{total}] {media.name}  -  {C.MODES.get(mode, mode)}\n  Inicio: {t_a:%H:%M:%S}",
+              flush=True)
         try:
             out, dur, took = process(media, mode, eng)
             done.append(out)
-            print(f"  Listo en {fmt_ts(took)} ({dur / took:.1f}x tiempo real) -> {out.name}", flush=True)
+            t_b = datetime.now()
+            print(f"  Fin: {t_b:%H:%M:%S}  -  {fmt_ts(took)} ({dur / took:.1f}x tiempo real) -> {out.name}",
+                  flush=True)
+            log.append((media.name, t_a, t_b, f"-> {out.name}"))
         except Exception as e:
             errors += 1
-            print(f"\n  ERROR: {e}", flush=True)
+            t_b = datetime.now()
+            print(f"\n  ERROR: {e}\n  Fin: {t_b:%H:%M:%S}", flush=True)
             if not isinstance(e, (FileNotFoundError, ValueError)):
                 traceback.print_exc()
-
-    if done:
-        msg = done[0].name if len(done) == 1 else f"{len(done)} transcripciones listas"
-        W.notify("Transcripción completada", msg)
-    if errors:
-        W.notify("Transcripción con errores", f"{errors} archivo(s) fallaron")
-        if interactive:
-            input("\nPresiona Enter para cerrar...")
-        return 1
-    if interactive:
-        time.sleep(3)
-    return 0
+            log.append((media.name, t_a, t_b, f"ERROR: {e}"))
+    return errors, False
 
 
 # ---------------------------------------------------------------- entrada

@@ -1,6 +1,7 @@
 """Descarga los modelos a ./models (una sola vez; después todo funciona sin internet).
 
 - Whisper large-v3-turbo (público).
+- Si hay GPU Intel: el mismo Whisper convertido para OpenVINO (público).
 - pyannote speaker-diarization-community-1 (requiere token gratuito de Hugging Face
   y aceptar sus condiciones en https://huggingface.co/pyannote/speaker-diarization-community-1).
 
@@ -18,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from wvt.config import PYANNOTE_DIR, PYANNOTE_REPO, WHISPER_DIR  # noqa: E402
+from wvt.config import OV_WHISPER_DIR, OV_WHISPER_REPO, PYANNOTE_DIR, PYANNOTE_REPO, WHISPER_DIR  # noqa: E402
 
 os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
 
@@ -32,6 +33,24 @@ def whisper() -> None:
     print("Whisper large-v3-turbo (~1,6 GB)...", flush=True)
     download_model("large-v3-turbo", output_dir=str(WHISPER_DIR))
     print("Whisper: listo.")
+
+
+def openvino_whisper() -> None:
+    """Si hay GPU Intel (Iris Xe, Arc), baja Whisper ya convertido para OpenVINO (~0,8 GB, público)."""
+    if (OV_WHISPER_DIR / "openvino_encoder_model.xml").exists():
+        print("Whisper para GPU Intel: ya presente.")
+        return
+    from wvt.engine import intel_gpu_name
+
+    gpu = intel_gpu_name()
+    if not gpu:
+        print("Sin GPU Intel compatible: se omite el modelo de OpenVINO.")
+        return
+    from huggingface_hub import snapshot_download
+
+    print(f"Whisper para GPU Intel ({gpu}, ~0,8 GB)...", flush=True)
+    snapshot_download(OV_WHISPER_REPO, local_dir=str(OV_WHISPER_DIR))
+    print("Whisper para GPU Intel: listo.")
 
 
 def pyannote() -> bool:
@@ -77,5 +96,6 @@ def pyannote() -> bool:
 
 if __name__ == "__main__":
     whisper()
+    openvino_whisper()
     ok = True if "--solo-whisper" in sys.argv else pyannote()
     sys.exit(0 if ok else 2)

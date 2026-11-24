@@ -13,7 +13,9 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 # 1. Entorno Python: GPU NVIDIA si existe, si no CPU
 $hasNvidia = [bool](Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'NVIDIA' })
 $extra = if ($hasNvidia) { 'gpu' } else { 'cpu' }
-Write-Host "1/4 Instalando entorno Python ($(if ($hasNvidia) {'GPU NVIDIA detectada'} else {'solo CPU'}))..." -ForegroundColor Cyan
+$hasIntel = [bool](Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'Intel.*(Iris|Arc|UHD)' })
+$gpuTxt = if ($hasNvidia) { 'GPU NVIDIA detectada' } elseif ($hasIntel) { 'GPU Intel detectada: se usará con OpenVINO' } else { 'solo CPU' }
+Write-Host "1/4 Instalando entorno Python ($gpuTxt)..." -ForegroundColor Cyan
 uv sync --python 3.12 --extra $extra
 if ($LASTEXITCODE -ne 0) { throw "uv sync falló" }
 
@@ -39,7 +41,8 @@ Write-Host "3/4 Registrando el menú contextual..." -ForegroundColor Cyan
 $exts = (& $python -c "from wvt.config import AUDIO_EXTS; print(' '.join(sorted(AUDIO_EXTS)))").Trim() -split ' '
 $verbs = @(
     @{ Key = '01texto';     Name = 'Transcribir';               Mode = 'texto' },
-    @{ Key = '02hablantes'; Name = 'Transcribir con hablantes'; Mode = 'hablantes' }
+    @{ Key = '02hablantes'; Name = 'Transcribir con hablantes'; Mode = 'hablantes' },
+    @{ Key = '03preciso';   Name = 'Transcribir con máxima precisión'; Mode = 'preciso' }
 )
 foreach ($ext in $exts) {
     $base = "HKCU:\Software\Classes\SystemFileAssociations\$ext\shell\WVTranscriptor"
