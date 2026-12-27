@@ -1,6 +1,6 @@
-"""Genera recursos/logo.ico y recursos/logo.png a partir de recursos/logo.svg.
+"""Genera assets/logo.ico y assets/logo.png a partir de assets/logo.svg.
 
-Uso:  uv run --with pillow python herramientas/make_icon.py
+Uso:  uv run --with pillow python tools/make_icon.py
 El SVG solo contiene polígonos con trazo redondeado; se rasterizan con Pillow
 (sobremuestreo 8x) para no depender de cairo.
 """
@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-RECURSOS = Path(__file__).resolve().parent.parent / "recursos"
+ASSETS = Path(__file__).resolve().parent.parent / "assets"
 SS = 8  # sobremuestreo
 
 
@@ -56,12 +56,12 @@ def stroke(d: ImageDraw.ImageDraw, P, r: float, color: str) -> None:
 
 
 def main():
-    vb, shapes = parse_svg((RECURSOS / "logo.svg").read_text(encoding="utf-8"))
-    render(256, vb, shapes).save(RECURSOS / "logo.png")
+    vb, shapes = parse_svg((ASSETS / "logo.svg").read_text(encoding="utf-8"))
+    render(256, vb, shapes).save(ASSETS / "logo.png")
     sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
     frames = [render(s, vb, shapes, pad_ratio=0.02 if s <= 24 else 0.06) for s in sizes]
-    frames[-1].save(RECURSOS / "logo.ico", sizes=[(s, s) for s in sizes], append_images=frames[:-1])
-    print("ok:", RECURSOS / "logo.ico")
+    frames[-1].save(ASSETS / "logo.ico", sizes=[(s, s) for s in sizes], append_images=frames[:-1])
+    print("ok:", ASSETS / "logo.ico")
 
 
 if __name__ == "__main__":

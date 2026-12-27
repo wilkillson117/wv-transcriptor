@@ -7,7 +7,7 @@ Convierte audio y video en un archivo de texto en español, con **clic derecho**
 | **Transcribir** | Texto en párrafos con la hora de cada uno. Usa el modelo más preciso. | `nombre.txt` |
 | **Transcribir con hablantes** | Además indica quién habla («Hablante 1», «Hablante 2»...). | `nombre (hablantes).txt` |
 
-¿Eres nuevo en esto? Lee la **[guía sencilla](GUIA.md)**: explica cada carpeta, los modelos y GitHub sin tecnicismos.
+¿Eres nuevo en esto? Lee la **[guía sencilla](GUIDE.md)**: explica cada carpeta, los modelos y GitHub sin tecnicismos.
 
 ## Usar
 
@@ -20,17 +20,17 @@ Formatos: .mp3 .m4a .wav .ogg .opus .flac .aac .wma .aiff .amr .mka · .mp4 .mkv
 Necesita Windows 10 u 11 de 64 bits y unos 8 GB libres. No pide permisos de administrador.
 
 1. En GitHub: botón verde **Code** → **Download ZIP**. Descomprímelo donde quieras dejarlo.
-2. Si guardaste tu carpeta `modelos`, cópiala dentro. **Así no hay que descargar nada de eso ni usar el token.**
+2. Si guardaste tu carpeta `models`, cópiala dentro. **Así no hay que descargar nada de eso ni usar el token.**
 3. Abre PowerShell en esa carpeta y ejecuta:
    ```powershell
-   powershell -ExecutionPolicy Bypass -File .\instalar.ps1
+   powershell -ExecutionPolicy Bypass -File .\install.ps1
    ```
 
-Si no tienes la carpeta `modelos`, el instalador la descarga y te pide un token gratuito de Hugging Face para el modelo de hablantes. Antes hay que aceptar sus condiciones en <https://huggingface.co/pyannote/speaker-diarization-community-1> y crear un token *Read* en <https://huggingface.co/settings/tokens>.
+Si no tienes la carpeta `models`, el instalador la descarga y te pide un token gratuito de Hugging Face para el modelo de hablantes. Antes hay que aceptar sus condiciones en <https://huggingface.co/pyannote/speaker-diarization-community-1> y crear un token *Read* en <https://huggingface.co/settings/tokens>.
 
-> Si mueves la carpeta a otro lugar, borra `.venv` y vuelve a ejecutar `instalar.ps1`.
+> Si mueves la carpeta a otro lugar, borra `.venv` y vuelve a ejecutar `install.ps1`.
 
-Para quitarlo: ejecuta `desinstalar.ps1` igual que el instalador y borra la carpeta.
+Para quitarlo: ejecuta `uninstall.ps1` igual que el instalador y borra la carpeta.
 
 ## Rendimiento
 
@@ -38,13 +38,16 @@ Intel Core Ultra 7 258V con GPU Arc 140V y 32 GB de RAM, enchufado, con una reun
 
 | | Velocidad |
 |---|---|
-| Transcribir (`large-v3` fp16) | 5,5–7,3× tiempo real |
-| Con hablantes (`large-v3-turbo` int8 + pyannote) | ~14× (14:30 de audio en 1:00, con todo incluido) |
+| Transcribir (`large-v3` fp16) | ~6,6× tiempo real (14:30 de audio en 2:11, con todo incluido) |
+| Con hablantes (`large-v3` fp16 + pyannote) | ~4,5× tiempo real (14:30 de audio en 3:12, con todo incluido) |
 
 ## Detalles técnicos
 
 - **Motores:** Whisper con [OpenVINO](https://github.com/openvinotoolkit/openvino.genai) en GPU Intel o CPU, y con [faster-whisper](https://github.com/SYSTRAN/faster-whisper) en GPU NVIDIA. Hablantes con [pyannote.audio](https://github.com/pyannote/pyannote-audio) `community-1`. Se elige solo; `WVT_MOTOR=cpu` fuerza la CPU.
-- **Por qué `large-v3` en «Transcribir»:** la versión 2.1 usaba el turbo en CPU con `beam 5` como «máxima precisión». En una reunión real iba a 3,6–4,0× y omitió un pasaje que los modelos de GPU sí captaron.
+- **Un solo modelo, `large-v3` fp16, para las dos opciones:** la versión 2.1 usaba el turbo en CPU con `beam 5` como «máxima precisión». En una reunión real iba a 3,6–4,0× y omitió un pasaje que los modelos de GPU sí captaron.
+- **Por qué fp16 y no int8:** `large-v3` int8 pesa la mitad (1,6 GB) y fue ~13 % más rápido, pero en un tramo con voces cruzadas cambió el 5 % de las palabras y omitió algunas frases cortas.
+- **Tiempos por palabra solo con hablantes:** sin ellos, «Transcribir» da el mismo texto y tarda ~10–20 % menos. Dos transcripciones simultáneas en la GPU no aceleran nada: ya está al límite.
+- **Por qué no se usa la NPU:** repartir el trabajo entre GPU y NPU ahorró un 11–24 % del tiempo, pero exige 4,9 GB más de caché y más de 4 minutos de preparación inicial, y la NPU no admite el texto guía (`initial_prompt`), así que el texto cambia.
 - **Ventanas de audio:** el audio se corta en los silencios, en tramos de hasta 29 s. La GPU Intel solo admite búsqueda simple (`beam 1`).
 - **Huella de voz en la GPU:** la red WeSpeaker se convierte a OpenVINO la primera vez y se compila con tamaños fijos (lote de 32). Con tamaños variables, la Arc 140V tardaba ~20 s por lote en vez de 0,1 s.
 - **Carga en segundo plano:** pyannote tarda ~11 s en cargar; lo hace mientras Whisper ya transcribe.

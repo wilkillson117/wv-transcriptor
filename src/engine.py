@@ -9,8 +9,8 @@ from typing import Callable
 
 import numpy as np
 
-from . import configuracion as C
-from .texto import Turn, Word
+from . import config as C
+from .text import Turn, Word
 
 SAMPLE_RATE = 16000
 Progress = Callable[[float], None]  # recibe 0..1
@@ -79,10 +79,11 @@ class Whisper:
         from faster_whisper import BatchedInferencePipeline, WhisperModel
 
         if not (C.WHISPER_DIR / "model.bin").exists():
-            raise FileNotFoundError(f"Falta el modelo Whisper en {C.WHISPER_DIR}. Ejecuta instalar.ps1.")
+            raise FileNotFoundError(f"Falta el modelo Whisper en {C.WHISPER_DIR}. Ejecuta install.ps1.")
         self.model = WhisperModel(str(C.WHISPER_DIR), device="cuda", compute_type="float16")
         self.label = f"{C.WHISPER_LABEL} (GPU float16)"
         self.pipe = BatchedInferencePipeline(model=self.model)
+        self.words = True
 
     def transcribe(self, audio: np.ndarray, words: bool, progress: Progress, beam: int = C.BEAM_SIZE):
         """Devuelve (segmentos [(ini, fin, texto)], palabras [Word])."""
@@ -177,16 +178,20 @@ class OVWhisper:
 
     MAX_WIN_S = 29.0
 
-    def __init__(self, model_dir: Path = C.OV_WHISPER_DIR, label: str = C.OV_WHISPER_LABEL, device: str = "GPU"):
+    def __init__(self, model_dir: Path = C.OV_WHISPER_DIR, label: str = C.OV_WHISPER_LABEL, device: str = "GPU",
+                 words: bool = True):
         if not (model_dir / "openvino_encoder_model.xml").exists():
-            raise FileNotFoundError(f"Falta el modelo Whisper en {model_dir}. Ejecuta instalar.ps1.")
+            raise FileNotFoundError(f"Falta el modelo Whisper en {model_dir}. Ejecuta install.ps1.")
         import openvino_genai as g
 
         C.OV_CACHE_DIR.mkdir(parents=True, exist_ok=True)
         self.pipe = g.WhisperPipeline(
-            str(model_dir), device, CACHE_DIR=str(C.OV_CACHE_DIR), word_timestamps=True,
+            str(model_dir), device, CACHE_DIR=str(C.OV_CACHE_DIR),
             CACHE_MODE="OPTIMIZE_SIZE",  # la caché no duplica los pesos: 0,5 GB en vez de 4 GB
+            # Los tiempos por palabra solo hacen falta con hablantes; sin ellos va ~20 % más rápido.
+            **({"word_timestamps": True} if words else {}),
         )
+        self.words = words
         self.label = label
 
     def _windows(self, audio: np.ndarray) -> list[tuple[int, int]]:
@@ -325,7 +330,7 @@ class Diarizer:
     def check_model() -> None:
         if not (C.PYANNOTE_DIR / "config.yaml").exists():
             raise FileNotFoundError(
-                f"Falta el modelo de hablantes en {C.PYANNOTE_DIR}. Ejecuta instalar.ps1 y pega tu token."
+                f"Falta el modelo de hablantes en {C.PYANNOTE_DIR}. Ejecuta install.ps1 y pega tu token."
             )
 
     def __init__(self, device: str):

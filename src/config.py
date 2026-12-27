@@ -6,25 +6,21 @@ import os
 from pathlib import Path
 
 APP_NAME = "WV Transcriptor"
-AUMID = "WVTranscriptor"  # identidad para notificaciones (registrada por instalar.ps1)
+AUMID = "WVTranscriptor"  # identidad para notificaciones (registrada por install.ps1)
 
 ROOT = Path(__file__).resolve().parent.parent
-MODELS_DIR = ROOT / "modelos"
+MODELS_DIR = ROOT / "models"
 WHISPER_DIR = MODELS_DIR / "large-v3-turbo"  # solo para GPU NVIDIA
 PYANNOTE_DIR = MODELS_DIR / "pyannote-community-1"
 PYANNOTE_REPO = "pyannote/speaker-diarization-community-1"
-ICON_PATH = ROOT / "recursos" / "logo.ico"
+ICON_PATH = ROOT / "assets" / "logo.ico"
 
 # OpenVINO (GPU Intel, o CPU si no hay GPU): Whisper ya convertido.
-OV_WHISPER_REPO = "OpenVINO/whisper-large-v3-turbo-int8-ov"
-OV_WHISPER_DIR = MODELS_DIR / "ov-large-v3-turbo-int8"
-OV_WHISPER_LABEL = "OpenVINO whisper-large-v3-turbo (int8, GPU Intel)"
-OV_CPU_LABEL = "OpenVINO whisper-large-v3-turbo (int8, CPU)"
-# «Transcribir» usa el modelo completo: más lento que el turbo, pero más preciso.
-OV_PRECISE_REPO = "OpenVINO/whisper-large-v3-fp16-ov"
-OV_PRECISE_DIR = MODELS_DIR / "ov-large-v3-fp16"
-OV_PRECISE_LABEL = "OpenVINO whisper-large-v3 (fp16, GPU Intel)"
-OV_CACHE_DIR = ROOT / "cache-gpu"  # se puede borrar: se vuelve a crear sola
+OV_WHISPER_REPO = "OpenVINO/whisper-large-v3-fp16-ov"
+OV_WHISPER_DIR = MODELS_DIR / "ov-large-v3-fp16"
+OV_WHISPER_LABEL = "OpenVINO whisper-large-v3 (fp16, GPU Intel)"
+OV_CPU_LABEL = "OpenVINO whisper-large-v3 (CPU)"
+OV_CACHE_DIR = ROOT / "cache"  # se puede borrar: se vuelve a crear sola
 # "auto": NVIDIA (CUDA) > GPU Intel > CPU. Para forzar la CPU: variable de entorno WVT_MOTOR=cpu.
 MOTOR = os.environ.get("WVT_MOTOR", "auto").lower()
 

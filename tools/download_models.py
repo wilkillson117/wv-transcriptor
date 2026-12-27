@@ -1,15 +1,14 @@
-"""Descarga los modelos a la carpeta modelos/ (una sola vez; después todo funciona sin internet).
+"""Descarga los modelos a la carpeta models/ (una sola vez; después todo funciona sin internet).
 
-Lo que ya está en modelos/ no se vuelve a descargar. Por eso, si copias esa carpeta desde
+Lo que ya está en models/ no se vuelve a descargar. Por eso, si copias esa carpeta desde
 otra computadora, no hace falta ni descargar ni el token.
 
-- Con GPU Intel: Whisper large-v3 (~3,1 GB) y large-v3-turbo (~0,8 GB), versión OpenVINO.
-- Sin GPU: solo el turbo de OpenVINO.
+- Con GPU Intel o sin GPU: Whisper large-v3, versión OpenVINO (~3,1 GB).
 - Con GPU NVIDIA: Whisper turbo de faster-whisper (~1,6 GB).
 - Siempre: pyannote community-1 (~34 MB), que separa hablantes. Es el único que pide un token gratuito
   de Hugging Face. El token se escribe oculto y NO se guarda.
 
-Uso:  .venv\\Scripts\\python.exe herramientas\\descargar_modelos.py
+Uso:  .venv\\Scripts\\python.exe tools\\download_models.py
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
 
-from codigo import configuracion as C  # noqa: E402
+from src import config as C  # noqa: E402
 
 
 def bajar(repo: str, destino: Path, texto: str) -> None:
@@ -36,19 +35,16 @@ def bajar(repo: str, destino: Path, texto: str) -> None:
 
 
 def whisper() -> None:
-    from codigo.motor import detect_device
+    from src.engine import detect_device
 
-    device = detect_device()
-    if device == "cuda":
+    if detect_device() == "cuda":
         if not (C.WHISPER_DIR / "model.bin").exists():
             from faster_whisper.utils import download_model
 
             print("Whisper turbo para NVIDIA (~1,6 GB): descargando...", flush=True)
             download_model("large-v3-turbo", output_dir=str(C.WHISPER_DIR))
         return
-    bajar(C.OV_WHISPER_REPO, C.OV_WHISPER_DIR, "Whisper turbo (~0,8 GB)")
-    if device == "intel":
-        bajar(C.OV_PRECISE_REPO, C.OV_PRECISE_DIR, "Whisper large-v3 (~3,1 GB)")
+    bajar(C.OV_WHISPER_REPO, C.OV_WHISPER_DIR, "Whisper large-v3 (~3,1 GB)")
 
 
 def pyannote() -> bool:

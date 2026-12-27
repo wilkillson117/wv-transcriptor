@@ -3,11 +3,11 @@
 __pycache__/
 *.py[cod]
 
-# Modelos (se descargan con instalar.ps1; nunca subir pesos)
-modelos/
+# Modelos (se descargan con install.ps1; nunca subir pesos)
+models/
 
 # Archivos que la GPU genera sola
-cache-gpu/
+cache/
 
 # Salidas, temporales y medios de prueba
 *.part

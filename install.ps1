@@ -1,5 +1,5 @@
 ﻿# WV Transcriptor - instalador (no requiere administrador). Se puede volver a ejecutar sin problema.
-# Uso: powershell -ExecutionPolicy Bypass -File .\instalar.ps1 [-OmitirModelos]
+# Uso: powershell -ExecutionPolicy Bypass -File .\install.ps1 [-OmitirModelos]
 param([switch]$OmitirModelos)
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
@@ -41,14 +41,14 @@ $python  = Join-Path $root '.venv\Scripts\python.exe'
 # Se lanza con conhost --headless (sin ventana). No se usa pythonw.exe: Smart App Control lo bloquea.
 $conhost = Join-Path $env:SystemRoot 'System32\conhost.exe'
 $script  = Join-Path $root 'transcriptor.py'
-$icon    = Join-Path $root 'recursos\logo.ico'
+$icon    = Join-Path $root 'assets\logo.ico'
 
 # 2. Modelos (Whisper público + pyannote con token de Hugging Face)
 Write-Host "2/4 Modelos (solo la primera vez)..." -ForegroundColor Cyan
 if ($OmitirModelos) {
     Write-Host "   Omitido (-OmitirModelos)."
 } else {
-    & $python (Join-Path $root 'herramientas\descargar_modelos.py')
+    & $python (Join-Path $root 'tools\download_models.py')
 }
 if (-not $OmitirModelos -and $LASTEXITCODE -ne 0) {
     Write-Host "   Sin modelo de hablantes: 'Transcribir' funciona; para 'con hablantes' vuelve a ejecutar este instalador con tu token." -ForegroundColor Yellow
@@ -56,7 +56,7 @@ if (-not $OmitirModelos -and $LASTEXITCODE -ne 0) {
 
 # 3. Menú contextual: submenú "WV Transcriptor" en cada formato compatible
 Write-Host "3/4 Registrando el menú contextual..." -ForegroundColor Cyan
-$exts = (& $python -c "from codigo.configuracion import AUDIO_EXTS; print(' '.join(sorted(AUDIO_EXTS)))").Trim() -split ' '
+$exts = (& $python -c "from src.config import AUDIO_EXTS; print(' '.join(sorted(AUDIO_EXTS)))").Trim() -split ' '
 $verbs = @(
     @{ Key = '01texto';     Name = 'Transcribir';               Mode = 'texto' },
     @{ Key = '02hablantes'; Name = 'Transcribir con hablantes'; Mode = 'hablantes' }
@@ -81,7 +81,7 @@ foreach ($ext in $exts) {
 $aumid = 'HKCU:\Software\Classes\AppUserModelId\WVTranscriptor'
 New-Item -Path $aumid -Force | Out-Null
 Set-ItemProperty -Path $aumid -Name 'DisplayName' -Value 'WV Transcriptor'
-Set-ItemProperty -Path $aumid -Name 'IconUri' -Value (Join-Path $root 'recursos\logo.png')
+Set-ItemProperty -Path $aumid -Name 'IconUri' -Value (Join-Path $root 'assets\logo.png')
 
 # 4. "Enviar a": un acceso por modo
 Write-Host "4/4 Accesos en 'Enviar a'..." -ForegroundColor Cyan

@@ -10,9 +10,9 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
-from . import configuracion as C
-from . import ventana as W
-from .texto import assign_speakers, build_paragraphs, build_speaker_paragraphs, fmt_ts, smooth_by_sentence
+from . import config as C
+from . import winutil as W
+from .text import assign_speakers, build_paragraphs, build_speaker_paragraphs, fmt_ts, smooth_by_sentence
 
 
 # ---------------------------------------------------------------- utilidades
@@ -73,14 +73,13 @@ class Engines:
     def __init__(self):
         self.device = None
         self.whisper = None
-        self.precise_whisper = None
         self.diarizer = None
         self._loader: threading.Thread | None = None
         self._load_error: Exception | None = None
 
     def _detect(self) -> str:
         if self.device is None:
-            from .motor import detect_device
+            from .engine import detect_device
 
             free = W.free_ram_gb()
             if free is not None and free < C.LOW_RAM_GB:
@@ -89,44 +88,31 @@ class Engines:
             self.device = detect_device()
         return self.device
 
-    def get_whisper(self):
-        """Whisper turbo: el más rápido. Se usa en «con hablantes» (y en todo si no hay GPU Intel)."""
+    def get_whisper(self, words: bool = False):
+        """Whisper: el mismo modelo para «Transcribir» y «con hablantes» (este pide tiempos por palabra)."""
+        if self.whisper is not None and words and not self.whisper.words:
+            self.whisper = None  # estaba cargado sin tiempos por palabra: se vuelve a cargar con ellos
         if self.whisper is None:
-            from .motor import OVWhisper, Whisper
+            from .engine import OVWhisper, Whisper
 
             self._detect()
             where = {"cuda": "GPU NVIDIA", "intel": "GPU Intel", "cpu": "CPU"}[self.device]
             print(f"Cargando Whisper ({where})...", flush=True)
             if self.device == "intel":
                 try:
-                    self.whisper = OVWhisper()
+                    self.whisper = OVWhisper(words=words)
                 except Exception as e:
                     print(f"  GPU Intel no disponible ({e}); se usa la CPU.", flush=True)
                     self.device = "cpu"
             if self.device == "cuda":
                 self.whisper = Whisper()
             elif self.whisper is None:
-                self.whisper = OVWhisper(C.OV_WHISPER_DIR, C.OV_CPU_LABEL, "CPU")
+                self.whisper = OVWhisper(C.OV_WHISPER_DIR, C.OV_CPU_LABEL, "CPU", words)
         return self.whisper
-
-    def get_precise_whisper(self):
-        """Para «Transcribir»: large-v3 completo en la GPU Intel. En NVIDIA o CPU, el turbo."""
-        if self._detect() != "intel" or not (C.OV_PRECISE_DIR / "openvino_encoder_model.xml").exists():
-            return self.get_whisper()
-        if self.precise_whisper is None:
-            from .motor import OVWhisper
-
-            print("Cargando Whisper large-v3 (GPU Intel)...", flush=True)
-            try:
-                self.precise_whisper = OVWhisper(C.OV_PRECISE_DIR, C.OV_PRECISE_LABEL)
-            except Exception as e:
-                print(f"  large-v3 no disponible ({e}); se usa el turbo.", flush=True)
-                self.precise_whisper = self.get_whisper()
-        return self.precise_whisper
 
     def preload_diarizer(self) -> None:
         """Empieza a cargar pyannote (~11 s) en segundo plano, mientras Whisper ya transcribe."""
-        from .motor import Diarizer
+        from .engine import Diarizer
 
         Diarizer.check_model()  # si falta el modelo, avisa ahora y no al final
         if self.diarizer is not None or self._loader is not None:
@@ -153,12 +139,12 @@ class Engines:
 
 
 def process(media: Path, mode: str, eng: Engines) -> tuple[Path, float, float]:
-    from .motor import load_audio
+    from .engine import load_audio
 
     t0 = time.perf_counter()
     if mode == "hablantes":
         eng.preload_diarizer()
-    whisper = eng.get_whisper() if mode == "hablantes" else eng.get_precise_whisper()
+    whisper = eng.get_whisper(words=mode == "hablantes")
 
     audio = load_audio(media)
     duration = len(audio) / 16000

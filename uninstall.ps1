@@ -3,7 +3,7 @@ $root = $PSScriptRoot
 $python = Join-Path $root '.venv\Scripts\python.exe'
 $exts = @('.mp3', '.m4a', '.mp4')
 if (Test-Path $python) {
-    $exts += (& $python -c "from codigo.configuracion import AUDIO_EXTS; print(' '.join(sorted(AUDIO_EXTS)))").Trim() -split ' '
+    $exts += (& $python -c "from src.config import AUDIO_EXTS; print(' '.join(sorted(AUDIO_EXTS)))").Trim() -split ' '
 }
 foreach ($ext in ($exts | Sort-Object -Unique)) {
     Remove-Item -Path "HKCU:\Software\Classes\SystemFileAssociations\$ext\shell\WVTranscriptor" -Recurse -Force -ErrorAction SilentlyContinue

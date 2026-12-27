@@ -1,6 +1,6 @@
 [project]
 name = "wv-transcriptor"
-version = "2.2.0"
+version = "2.3.0"
 description = "Transcriptor ligero de audio/video a .txt (faster-whisper) con diarización opcional (pyannote)"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -11,7 +11,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# instalar.ps1 elige una: "cpu" (por defecto) o "gpu" si detecta una NVIDIA.
+# install.ps1 elige una: "cpu" (por defecto) o "gpu" si detecta una NVIDIA.
 cpu = ["torch>=2.8"]
 gpu = [
     "torch>=2.8",
