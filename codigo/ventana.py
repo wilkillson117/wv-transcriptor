@@ -9,7 +9,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import config as C
+from . import configuracion as C
 
 IS_WIN = os.name == "nt"
 

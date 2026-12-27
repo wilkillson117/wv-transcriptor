@@ -1,4 +1,4 @@
-"""Carga y ejecución de los modelos: Whisper (faster-whisper) y pyannote."""
+"""Carga y ejecución de los modelos: Whisper (convierte voz en texto) y pyannote (separa hablantes)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from typing import Callable
 
 import numpy as np
 
-from . import config as C
-from .text import Turn, Word
+from . import configuracion as C
+from .texto import Turn, Word
 
 SAMPLE_RATE = 16000
 Progress = Callable[[float], None]  # recibe 0..1
@@ -58,7 +58,7 @@ def detect_device() -> str:
             return "cuda"
     except Exception:
         pass
-    if (C.OV_WHISPER_DIR / "openvino_encoder_model.xml").exists() and intel_gpu_name():
+    if intel_gpu_name():
         return "intel"
     return "cpu"
 
@@ -73,26 +73,16 @@ def load_audio(path: Path) -> np.ndarray:
 # ---------------------------------------------------------------- Whisper
 
 class Whisper:
-    def __init__(self, device: str, threads: int = C.CPU_THREADS, batch: int | None = None):
+    """Whisper en GPU NVIDIA con faster-whisper."""
+
+    def __init__(self):
         from faster_whisper import BatchedInferencePipeline, WhisperModel
 
         if not (C.WHISPER_DIR / "model.bin").exists():
-            raise FileNotFoundError(
-                f"Falta el modelo Whisper en {C.WHISPER_DIR}. Ejecuta instalar.ps1."
-            )
-        self.device = device
-        if device == "cuda":
-            self.model = WhisperModel(str(C.WHISPER_DIR), device="cuda", compute_type="float16")
-            self.batch = batch or C.GPU_BATCH
-            self.label = f"{C.WHISPER_LABEL} (GPU float16)"
-        else:
-            threads = max(1, threads)
-            self.batch = max(1, min(batch or C.CPU_BATCH, C.MAX_THREADS_X_BATCH // threads))
-            self.model = WhisperModel(
-                str(C.WHISPER_DIR), device="cpu", compute_type="int8", cpu_threads=threads
-            )
-            self.label = f"{C.WHISPER_LABEL} (int8)"
-        self.pipe = BatchedInferencePipeline(model=self.model) if self.batch > 1 else None
+            raise FileNotFoundError(f"Falta el modelo Whisper en {C.WHISPER_DIR}. Ejecuta instalar.ps1.")
+        self.model = WhisperModel(str(C.WHISPER_DIR), device="cuda", compute_type="float16")
+        self.label = f"{C.WHISPER_LABEL} (GPU float16)"
+        self.pipe = BatchedInferencePipeline(model=self.model)
 
     def transcribe(self, audio: np.ndarray, words: bool, progress: Progress, beam: int = C.BEAM_SIZE):
         """Devuelve (segmentos [(ini, fin, texto)], palabras [Word])."""
@@ -104,12 +94,7 @@ class Whisper:
             word_timestamps=words,
             initial_prompt="Transcripción en español, con puntuación y tildes correctas.",
         )
-        if self.pipe:
-            it, info = self.pipe.transcribe(audio, batch_size=self.batch, **opts)
-        else:
-            it, info = self.model.transcribe(
-                audio, vad_parameters=dict(min_silence_duration_ms=500), **opts
-            )
+        it, info = self.pipe.transcribe(audio, batch_size=C.GPU_BATCH, **opts)
         duration = max(info.duration, 0.001)
         segs: list[tuple[float, float, str]] = []
         wlist: list[Word] = []
@@ -184,7 +169,7 @@ def _fix_boundary_case(prev: str, text: str, known: set[str] | None = None) -> s
 
 
 class OVWhisper:
-    """Whisper en la GPU Intel con OpenVINO GenAI (búsqueda simple: la GPU no admite beam).
+    """Whisper con OpenVINO GenAI, en la GPU Intel o en la CPU (búsqueda simple: la GPU no admite beam).
 
     El audio se corta por silencios (VAD de faster-whisper) en ventanas de hasta ~29 s, sin
     quitar las pausas internas, y cada ventana se transcribe con sus tiempos desplazados.
@@ -192,14 +177,17 @@ class OVWhisper:
 
     MAX_WIN_S = 29.0
 
-    def __init__(self):
+    def __init__(self, model_dir: Path = C.OV_WHISPER_DIR, label: str = C.OV_WHISPER_LABEL, device: str = "GPU"):
+        if not (model_dir / "openvino_encoder_model.xml").exists():
+            raise FileNotFoundError(f"Falta el modelo Whisper en {model_dir}. Ejecuta instalar.ps1.")
         import openvino_genai as g
 
         C.OV_CACHE_DIR.mkdir(parents=True, exist_ok=True)
         self.pipe = g.WhisperPipeline(
-            str(C.OV_WHISPER_DIR), "GPU", CACHE_DIR=str(C.OV_CACHE_DIR), word_timestamps=True
+            str(model_dir), device, CACHE_DIR=str(C.OV_CACHE_DIR), word_timestamps=True,
+            CACHE_MODE="OPTIMIZE_SIZE",  # la caché no duplica los pesos: 0,5 GB en vez de 4 GB
         )
-        self.label = "OpenVINO whisper-large-v3-turbo (int8, GPU Intel)"
+        self.label = label
 
     def _windows(self, audio: np.ndarray) -> list[tuple[int, int]]:
         from faster_whisper.vad import VadOptions, get_speech_timestamps
@@ -262,6 +250,9 @@ class OVWhisper:
         return segs, wlist
 
 
+EMB_BATCH = 32  # lote fijo de la huella de voz en la GPU Intel
+
+
 def _ov_embedding(resnet, frames: int):
     """Compila en la GPU Intel (FP16) la red de huella de voz de pyannote (WeSpeaker ResNet34).
     Es el 95 % del tiempo de identificar hablantes y en la Iris Xe va ~4x más rápido."""
@@ -290,8 +281,17 @@ def _ov_embedding(resnet, frames: int):
             )
         ov.save_model(m, str(xml), compress_to_fp16=False)
     core = ov.Core()
-    core.set_property({"CACHE_DIR": str(C.OV_CACHE_DIR)})
-    compiled = core.compile_model(str(xml), "GPU", {"INFERENCE_PRECISION_HINT": "f16"})
+    core.set_property({"CACHE_DIR": str(C.OV_CACHE_DIR), "CACHE_MODE": "OPTIMIZE_SIZE"})
+    compiled: dict[tuple[int, int], object] = {}
+
+    def get_compiled(n_frames: int, n_weights: int):
+        """Compila con tamaños fijos: con tamaños variables la Arc 140V tarda ~20 s por lote, no 0,1 s."""
+        key = (n_frames, n_weights)
+        if key not in compiled:
+            m = core.read_model(str(xml))
+            m.reshape({m.inputs[0]: [EMB_BATCH, n_frames, 80], m.inputs[1]: [EMB_BATCH, n_weights]})
+            compiled[key] = core.compile_model(m, "GPU", {"INFERENCE_PRECISION_HINT": "f16"})
+        return compiled[key]
 
     class OVResNet:
         """Sustituye a resnet(fbank, weights=...) del modelo de pyannote."""
@@ -299,8 +299,18 @@ def _ov_embedding(resnet, frames: int):
         def __call__(self, fbank, weights=None):
             if weights is None:
                 weights = torch.ones(fbank.shape[:2])
-            out = compiled([fbank.detach().cpu().numpy(), weights.detach().cpu().float().numpy()])[0]
-            return None, torch.from_numpy(out)
+            f = fbank.detach().cpu().float().numpy()
+            w = weights.detach().cpu().float().numpy()
+            net = get_compiled(f.shape[1], w.shape[1])
+            outs = []
+            for i in range(0, len(f), EMB_BATCH):
+                fb, wb = f[i : i + EMB_BATCH], w[i : i + EMB_BATCH]
+                n = len(fb)
+                if n < EMB_BATCH:  # último lote: se completa repitiendo la última fila y se descarta el sobrante
+                    fb = np.concatenate([fb, np.repeat(fb[-1:], EMB_BATCH - n, axis=0)])
+                    wb = np.concatenate([wb, np.repeat(wb[-1:], EMB_BATCH - n, axis=0)])
+                outs.append(net([fb, wb])[0][:n].copy())
+            return None, torch.from_numpy(np.concatenate(outs))
 
         def __getattr__(self, name):  # embed_dim, num_frames, receptive_field...
             return getattr(resnet, name)
@@ -311,14 +321,18 @@ def _ov_embedding(resnet, frames: int):
 # ---------------------------------------------------------------- pyannote
 
 class Diarizer:
-    def __init__(self, device: str):
+    @staticmethod
+    def check_model() -> None:
         if not (C.PYANNOTE_DIR / "config.yaml").exists():
             raise FileNotFoundError(
-                f"Falta el modelo de hablantes en {C.PYANNOTE_DIR}. "
-                "Ejecuta: .venv\\Scripts\\python.exe tools\\descargar_modelos.py"
+                f"Falta el modelo de hablantes en {C.PYANNOTE_DIR}. Ejecuta instalar.ps1 y pega tu token."
             )
+
+    def __init__(self, device: str):
+        self.check_model()
         os.environ.setdefault("HF_HUB_OFFLINE", "1")
         os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+        os.environ.setdefault("PYANNOTE_METRICS_ENABLED", "false")  # sin telemetría: todo queda en el equipo
         import torch
         from pyannote.audio import Pipeline
 
@@ -328,6 +342,8 @@ class Diarizer:
         import warnings
 
         warnings.filterwarnings("ignore", message=".*degrees of freedom.*")
+        warnings.filterwarnings("ignore", message=".*torch.jit.trace.*")
+        warnings.filterwarnings("ignore", category=torch.jit.TracerWarning)
         self.pipeline = Pipeline.from_pretrained(str(C.PYANNOTE_DIR))
         seg = self.pipeline._segmentation  # las incrustaciones (95 % del tiempo) escalan con 1/paso
         seg.step = C.DIAR_STEP * seg.duration

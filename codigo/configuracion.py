@@ -9,19 +9,23 @@ APP_NAME = "WV Transcriptor"
 AUMID = "WVTranscriptor"  # identidad para notificaciones (registrada por instalar.ps1)
 
 ROOT = Path(__file__).resolve().parent.parent
-MODELS_DIR = ROOT / "models"
-WHISPER_DIR = MODELS_DIR / "large-v3-turbo"
+MODELS_DIR = ROOT / "modelos"
+WHISPER_DIR = MODELS_DIR / "large-v3-turbo"  # solo para GPU NVIDIA
 PYANNOTE_DIR = MODELS_DIR / "pyannote-community-1"
 PYANNOTE_REPO = "pyannote/speaker-diarization-community-1"
-ICON_PATH = ROOT / "assets" / "logo.ico"
+ICON_PATH = ROOT / "recursos" / "logo.ico"
 
-# GPU Intel (Iris Xe, Arc) con OpenVINO: Whisper ya convertido + caché de compilación.
+# OpenVINO (GPU Intel, o CPU si no hay GPU): Whisper ya convertido.
 OV_WHISPER_REPO = "OpenVINO/whisper-large-v3-turbo-int8-ov"
 OV_WHISPER_DIR = MODELS_DIR / "ov-large-v3-turbo-int8"
-OV_CACHE_DIR = MODELS_DIR / "ov-cache"
-# "auto": NVIDIA (CUDA) > GPU Intel (OpenVINO) > CPU.  "cpu": fuerza la CPU (beam 5, algo más
-# preciso pero ~2,5x más lento en texto). Se puede cambiar sin tocar el código con la variable
-# de entorno WVT_MOTOR=cpu.
+OV_WHISPER_LABEL = "OpenVINO whisper-large-v3-turbo (int8, GPU Intel)"
+OV_CPU_LABEL = "OpenVINO whisper-large-v3-turbo (int8, CPU)"
+# «Transcribir» usa el modelo completo: más lento que el turbo, pero más preciso.
+OV_PRECISE_REPO = "OpenVINO/whisper-large-v3-fp16-ov"
+OV_PRECISE_DIR = MODELS_DIR / "ov-large-v3-fp16"
+OV_PRECISE_LABEL = "OpenVINO whisper-large-v3 (fp16, GPU Intel)"
+OV_CACHE_DIR = ROOT / "cache-gpu"  # se puede borrar: se vuelve a crear sola
+# "auto": NVIDIA (CUDA) > GPU Intel > CPU. Para forzar la CPU: variable de entorno WVT_MOTOR=cpu.
 MOTOR = os.environ.get("WVT_MOTOR", "auto").lower()
 
 KEEP_ALIVE_S = int(os.environ.get("WVT_ESPERA_S", "180"))  # al terminar, 3 min con los modelos cargados por si llegan más
@@ -33,14 +37,10 @@ LEADER_MUTEX = "Local\\WVTranscriptorWorker"
 LANGUAGE = "es"
 WHISPER_LABEL = "faster-whisper large-v3-turbo"
 
-# Rendimiento en CPU (medido en i9-13900H): 10 hilos / lote 8 / beam 5 -> ~3-4x tiempo real.
-# Beam 1 es más rápido pero alucina bucles. CTranslate2 4.9 en Windows se cae
-# (stack overflow) si hilos x lote > ~80, por eso se limita.
-CPU_THREADS = 10
-CPU_BATCH = 8
-GPU_BATCH = 16
-BEAM_SIZE = 5
-MAX_THREADS_X_BATCH = 80
+# Rendimiento
+CPU_THREADS = min(10, os.cpu_count() or 10)  # hilos para separar hablantes
+GPU_BATCH = 16    # GPU NVIDIA
+BEAM_SIZE = 5     # GPU NVIDIA (OpenVINO solo admite búsqueda simple en la GPU Intel)
 
 # Párrafos
 PARAGRAPH_PAUSE_S = 1.5         # sin hablantes: pausa que abre párrafo
@@ -61,5 +61,4 @@ AUDIO_EXTS = {
     ".mp4", ".mkv", ".mov", ".avi", ".webm", ".m4v", ".mpeg", ".mpg", ".ts", ".3gp", ".wmv",
 }
 
-MODES = {"texto": "Transcripción", "hablantes": "Transcripción con hablantes",
-         "preciso": "Transcripción de máxima precisión (CPU)"}
+MODES = {"texto": "Transcripción", "hablantes": "Transcripción con hablantes"}

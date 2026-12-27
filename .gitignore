@@ -4,7 +4,10 @@ __pycache__/
 *.py[cod]
 
 # Modelos (se descargan con instalar.ps1; nunca subir pesos)
-models/
+modelos/
+
+# Archivos que la GPU genera sola
+cache-gpu/
 
 # Salidas, temporales y medios de prueba
 *.part
@@ -25,3 +28,6 @@ models/
 # Secretos
 token.txt
 .env
+
+# uv, Python y cache locales
+.uv/

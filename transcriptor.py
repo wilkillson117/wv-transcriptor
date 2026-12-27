@@ -10,7 +10,7 @@ y una sola ventana los procesa en orden, cargando los modelos una vez.
 import os
 import sys
 
-from wvt.app import main
+from codigo.programa import main
 
 
 def _hard_exit(rc: int) -> None:

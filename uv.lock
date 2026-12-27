@@ -326,37 +326,37 @@ wheels = [
 
 [package.optional-dependencies]
 cublas = [
-    { name = "nvidia-cublas-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cublas-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cuda-runtime-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 cufft = [
-    { name = "nvidia-cufft-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cufft-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 cufile = [
-    { name = "nvidia-cufile-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cufile-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cuda-cupti-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 curand = [
-    { name = "nvidia-curand-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-curand-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 cusolver = [
-    { name = "nvidia-cusolver-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cusolver-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cusparse-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-nvjitlink-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cuda-nvrtc-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-nvtx-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 
 [[package]]
@@ -372,40 +372,40 @@ wheels = [
 
 [package.optional-dependencies]
 cublas = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 cudart = [
-    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cuda-runtime", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 cufft = [
-    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cufft", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 cufile = [
-    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cufile", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 cupti = [
-    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cuda-cupti", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 cusolver = [
-    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
-    { name = "nvidia-cusolver", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cublas", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
+    { name = "nvidia-cusolver", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 cusparse = [
-    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cusparse", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 nvjitlink = [
-    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-nvjitlink", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 nvrtc = [
-    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cuda-nvrtc", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 nvtx = [
-    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (platform_machine == 'x86_64' and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-nvtx", marker = "(platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' and extra != 'extra-15-wv-transcriptor-cpu' and extra != 'extra-15-wv-transcriptor-gpu' or extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 
 [[package]]
@@ -1955,19 +1955,19 @@ resolution-markers = [
     "sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 dependencies = [
-    { name = "cuda-bindings", version = "12.9.11", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
-    { name = "cuda-toolkit", version = "12.8.1", source = { registry = "https://pypi.org/simple" }, extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "curand", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "cuda-bindings", version = "12.9.11", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
+    { name = "cuda-toolkit", version = "12.8.1", source = { registry = "https://pypi.org/simple" }, extra = ["cublas", "cudart", "cufft", "cufile", "cupti", "curand", "cusolver", "cusparse", "nvjitlink", "nvrtc", "nvtx"], marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
     { name = "filelock", marker = "extra == 'extra-15-wv-transcriptor-gpu'" },
     { name = "fsspec", marker = "extra == 'extra-15-wv-transcriptor-gpu'" },
     { name = "jinja2", marker = "extra == 'extra-15-wv-transcriptor-gpu'" },
     { name = "networkx", marker = "extra == 'extra-15-wv-transcriptor-gpu'" },
-    { name = "nvidia-cudnn-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
-    { name = "nvidia-cusparselt-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
-    { name = "nvidia-nccl-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
-    { name = "nvidia-nvshmem-cu12", marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "nvidia-cudnn-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
+    { name = "nvidia-cusparselt-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
+    { name = "nvidia-nccl-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
+    { name = "nvidia-nvshmem-cu12", marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
     { name = "setuptools", marker = "extra == 'extra-15-wv-transcriptor-gpu'" },
     { name = "sympy", marker = "extra == 'extra-15-wv-transcriptor-gpu'" },
-    { name = "triton", version = "3.6.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'linux' and extra == 'extra-15-wv-transcriptor-gpu') or (extra == 'extra-15-wv-transcriptor-cpu' and extra == 'extra-15-wv-transcriptor-gpu')" },
+    { name = "triton", version = "3.6.0", source = { registry = "https://pypi.org/simple" }, marker = "(sys_platform == 'linux' or extra == 'extra-15-wv-transcriptor-cpu') and extra == 'extra-15-wv-transcriptor-gpu'" },
     { name = "typing-extensions", marker = "extra == 'extra-15-wv-transcriptor-gpu'" },
 ]
 wheels = [
@@ -2210,7 +2210,7 @@ wheels = [
 
 [[package]]
 name = "wv-transcriptor"
-version = "2.1.0"
+version = "2.2.0"
 source = { virtual = "." }
 dependencies = [
     { name = "av" },

@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import argparse
 import sys
+import threading
 import time
 import traceback
 from datetime import datetime
 from pathlib import Path
 
-from . import config as C
-from . import winutil as W
-from .text import assign_speakers, build_paragraphs, build_speaker_paragraphs, fmt_ts, smooth_by_sentence
+from . import configuracion as C
+from . import ventana as W
+from .texto import assign_speakers, build_paragraphs, build_speaker_paragraphs, fmt_ts, smooth_by_sentence
 
 
 # ---------------------------------------------------------------- utilidades
@@ -72,19 +73,29 @@ class Engines:
     def __init__(self):
         self.device = None
         self.whisper = None
-        self.cpu_whisper = None
+        self.precise_whisper = None
         self.diarizer = None
+        self._loader: threading.Thread | None = None
+        self._load_error: Exception | None = None
 
-    def get_whisper(self):
-        if self.whisper is None:
-            from .engine import OVWhisper, Whisper, detect_device
+    def _detect(self) -> str:
+        if self.device is None:
+            from .motor import detect_device
 
             free = W.free_ram_gb()
             if free is not None and free < C.LOW_RAM_GB:
                 print(f"Aviso: solo hay {free:.1f} GB de RAM libre. Cierra el navegador u otras apps "
                       "para que la transcripción vaya más rápido.", flush=True)
             self.device = detect_device()
-            where ={"cuda": "GPU NVIDIA", "intel": "GPU Intel", "cpu": "CPU"}[self.device]
+        return self.device
+
+    def get_whisper(self):
+        """Whisper turbo: el más rápido. Se usa en «con hablantes» (y en todo si no hay GPU Intel)."""
+        if self.whisper is None:
+            from .motor import OVWhisper, Whisper
+
+            self._detect()
+            where = {"cuda": "GPU NVIDIA", "intel": "GPU Intel", "cpu": "CPU"}[self.device]
             print(f"Cargando Whisper ({where})...", flush=True)
             if self.device == "intel":
                 try:
@@ -92,38 +103,62 @@ class Engines:
                 except Exception as e:
                     print(f"  GPU Intel no disponible ({e}); se usa la CPU.", flush=True)
                     self.device = "cpu"
-            if self.whisper is None:
-                self.whisper = Whisper(self.device)
+            if self.device == "cuda":
+                self.whisper = Whisper()
+            elif self.whisper is None:
+                self.whisper = OVWhisper(C.OV_WHISPER_DIR, C.OV_CPU_LABEL, "CPU")
         return self.whisper
 
     def get_precise_whisper(self):
-        """faster-whisper en CPU con beam 5: más lento, algo más preciso que la GPU Intel."""
-        self.get_whisper()
-        if self.device == "cpu" or self.device == "cuda":
-            return self.whisper  # ya usa beam 5
-        if self.cpu_whisper is None:
-            from .engine import Whisper
+        """Para «Transcribir»: large-v3 completo en la GPU Intel. En NVIDIA o CPU, el turbo."""
+        if self._detect() != "intel" or not (C.OV_PRECISE_DIR / "openvino_encoder_model.xml").exists():
+            return self.get_whisper()
+        if self.precise_whisper is None:
+            from .motor import OVWhisper
 
-            print("Cargando Whisper de máxima precisión (CPU, beam 5)...", flush=True)
-            self.cpu_whisper = Whisper("cpu")
-        return self.cpu_whisper
+            print("Cargando Whisper large-v3 (GPU Intel)...", flush=True)
+            try:
+                self.precise_whisper = OVWhisper(C.OV_PRECISE_DIR, C.OV_PRECISE_LABEL)
+            except Exception as e:
+                print(f"  large-v3 no disponible ({e}); se usa el turbo.", flush=True)
+                self.precise_whisper = self.get_whisper()
+        return self.precise_whisper
+
+    def preload_diarizer(self) -> None:
+        """Empieza a cargar pyannote (~11 s) en segundo plano, mientras Whisper ya transcribe."""
+        from .motor import Diarizer
+
+        Diarizer.check_model()  # si falta el modelo, avisa ahora y no al final
+        if self.diarizer is not None or self._loader is not None:
+            return
+        device = self._detect()
+        self._load_error = None
+
+        def load():
+            try:
+                self.diarizer = Diarizer(device)
+            except Exception as e:
+                self._load_error = e
+
+        self._loader = threading.Thread(target=load, daemon=True)
+        self._loader.start()
 
     def get_diarizer(self):
+        if self._loader is not None:
+            self._loader.join()
+            self._loader = None
         if self.diarizer is None:
-            from .engine import Diarizer
-
-            self.get_whisper()
-            print("Cargando modelo de hablantes (pyannote)...", flush=True)
-            self.diarizer = Diarizer(self.device)
+            raise self._load_error or RuntimeError("No se pudo cargar el modelo de hablantes.")
         return self.diarizer
 
 
 def process(media: Path, mode: str, eng: Engines) -> tuple[Path, float, float]:
-    from .engine import load_audio
+    from .motor import load_audio
 
     t0 = time.perf_counter()
-    whisper = eng.get_precise_whisper() if mode == "preciso" else eng.get_whisper()
-    diarizer = eng.get_diarizer() if mode == "hablantes" else None
+    if mode == "hablantes":
+        eng.preload_diarizer()
+    whisper = eng.get_whisper() if mode == "hablantes" else eng.get_precise_whisper()
 
     audio = load_audio(media)
     duration = len(audio) / 16000
@@ -132,13 +167,14 @@ def process(media: Path, mode: str, eng: Engines) -> tuple[Path, float, float]:
     print(f"  Duración: {fmt_ts(duration)}", flush=True)
 
     header_extra: list[str] = []
-    if diarizer:
-        # pyannote ~40 % del tiempo y el texto ~60 % (medido con GPU Intel)
-        bar = Bar("Hablantes", duration, media.name, (0.0, 0.4))
-        turns = diarizer(audio, bar)
-        bar.done()
-        bar = Bar("Texto", duration, media.name, (0.4, 1.0))
+    if mode == "hablantes":
+        # Primero el texto (GPU) mientras pyannote termina de cargar; después los hablantes.
+        bar = Bar("Texto", duration, media.name, (0.0, 0.7))
         _, words = whisper.transcribe(audio, words=True, progress=bar)
+        bar.done()
+        diarizer = eng.get_diarizer()
+        bar = Bar("Hablantes", duration, media.name, (0.7, 1.0))
+        turns = diarizer(audio, bar)
         bar.done()
         assign_speakers(words, turns)
         smooth_by_sentence(words)
@@ -154,7 +190,7 @@ def process(media: Path, mode: str, eng: Engines) -> tuple[Path, float, float]:
         bar.done()
         body = [f"[{fmt_ts(s)}] {text}\n" for s, text in build_paragraphs(segs)]
         title = f"# Transcripción: {media.stem}"
-        motor = whisper.label + (", máxima precisión (beam 5)" if mode == "preciso" else "")
+        motor = whisper.label
         formato = "[hh:mm:ss] texto (párrafos separados por pausas)"
 
     header = [
